@@ -1,0 +1,411 @@
+{
+  "info": {
+    "_postman_id": "fb40e2bb-aaaf-42e6-ac1b-6198b52dd133",
+    "name": "CCB API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "34739685",
+    "_collection_link": "https://go.postman.co/collection/34739685-fb40e2bb-aaaf-42e6-ac1b-6198b52dd133?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "1° Step: Gerar token para download do certificado",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "accessKey",
+                  "value": "{{access_key}}",
+                  "description": "Id gerado no cadastro do tenant (Cliente)",
+                  "type": "text",
+                  "uuid": "9e33d676-68a5-4ffd-bc13-212e724487c5"
+                },
+                {
+                  "key": "secret",
+                  "value": "{{secret}}",
+                  "description": "Id original gerado no cadastro do tenant",
+                  "type": "text",
+                  "uuid": "4659b70b-eeae-4166-bbf0-c436c5992508"
+                },
+                {
+                  "key": "scope",
+                  "value": "certificate.create",
+                  "description": "scopo para criação do certificado (deve ser certificate.create)",
+                  "type": "text",
+                  "uuid": "2a0d08e2-89ff-4442-a451-e7bf48f66887"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/temporary-token",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "temporary-token"
+              ]
+            },
+            "description": "## Passo 1 do fluxo do parceiro\n\nValida as credenciais do tenant (`accessKey` + `secret`) e retorna um token JWT temporário para o escopo solicitado.\n\n**Importante:** O token temporário não contém `client_id` — é usado apenas para download de certificado e registro de client. Para operações CCB (emitir, consultar, cancelar), use o access token obtido no Passo 4.\n\n**Pré-requisito:** O tenant deve estar previamente cadastrado pela equipe interna na tabela `tenants` com status `active`.\n\n**Credenciais necessárias** (fornecidas pela equipe interna ao parceiro):\n\n- `accessKey`: UUID gerado no cadastro do tenant\n    \n- `secret`: UUID original gerado no cadastro do tenant\n    \n- `scope`: deve ser `certificate.create`\n    \n\n**Próximo passo:** Use o `access_token` retornado para:\n\n- Baixar o certificado → `POST /partners/{companyKey}/certificates` (Passo 2)\n    \n- Registrar o client → `POST /auth/{companyKey}/register` (Passo 3)"
+          },
+          "response": []
+        },
+        {
+          "name": "2° Step: Download do certificado",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/partners/:companyKey/certificates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "partners",
+                ":companyKey",
+                "certificates"
+              ],
+              "variable": [
+                {
+                  "key": "companyKey",
+                  "value": "{{company_key}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "3° Step: Gerar client_id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.environment.set(\"client_id\", pm.response.json().client_id);\r",
+                  "console.log(\"client_id:\", pm.response.json().client_id);\r",
+                  "\r",
+                  "pm.environment.set(\"scope\", pm.response.json().scope);\r",
+                  "console.log(\"scope:\", pm.response.json().scope);\r",
+                  "\r",
+                  "pm.environment.set(\"tls_client_auth_subject_dn\", pm.response.json().tls_client_auth_subject_dn);\r",
+                  "console.log(\"tls_client_auth_subject_dn:\", pm.response.json().tls_client_auth_subject_dn);"
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"tlsClientAuthSubjectDn\": \"C=BR, O=TEST, OU=TEST, CN=TEST\",\r\n    \"scope\":\"ccb.create ccb.read ccb.cancel ccb.confirm ccb.update\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl_mTLS}}/auth/:compane_key/register",
+              "host": [
+                "{{baseUrl_mTLS}}"
+              ],
+              "path": [
+                "auth",
+                ":compane_key",
+                "register"
+              ],
+              "variable": [
+                {
+                  "key": "compane_key",
+                  "value": "{{company_key}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "4° Step: Autenticar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.environment.set(\"access_token\", pm.response.json().access_token);\r",
+                  "console.log(\"access_token:\", pm.response.json().access_token);"
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"clientId\": \"{{client_id}}\",\r\n  \"scope\": \"{{scope}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl_mTLS}}/auth/token",
+              "host": [
+                "{{baseUrl_mTLS}}"
+              ],
+              "path": [
+                "auth",
+                "token"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Ccb",
+      "item": [
+        {
+          "name": "Emitir CCB",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  ""
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  ""
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"borrower\": {\r\n    \"personType\": \"INDIVIDUAL\",\r\n    \"documentNumber\": \"52998224725\",\r\n    \"fullName\": \"João Carlos da Silva\",\r\n    \"email\": \"joao.silva@email.com.br\",\r\n    \"phone\": {\r\n      \"countryCode\": \"55\",\r\n      \"number\": \"11987654321\"\r\n    },\r\n    \"birthDate\": \"1990-03-15\",\r\n    \"placeOfBirth\": \"São Paulo\",\r\n    \"motherName\": \"Ana Maria da Silva\",\r\n    \"nationality\": \"BRAZILIAN\",\r\n    \"gender\": \"MALE\",\r\n    \"maritalStatus\": \"MARRIED\",\r\n    \"education\": \"HIGHER_COMPLETE\",\r\n    \"numberOfDependents\": 1,\r\n    \"monthlyIncome\": 8000,\r\n    \"address\": {\r\n      \"street\": \"Av. Paulista\",\r\n      \"number\": \"1374\",\r\n      \"complement\": \"Conj. 81\",\r\n      \"district\": \"Bela Vista\",\r\n      \"city\": \"São Paulo\",\r\n      \"state\": \"SP\",\r\n      \"zipCode\": \"01310100\"\r\n    },\r\n    \"bankAccount\": {\r\n      \"bankCode\": \"001\",\r\n      \"branch\": \"0001\",\r\n      \"branchDigit\": \"1\",\r\n      \"account\": \"12345678\",\r\n      \"accountDigit\": \"1\",\r\n      \"accountType\": \"CHECKING\"\r\n    },\r\n    \"identificationDocument\": {\r\n      \"documentType\": \"RG\",\r\n      \"documentNumber\": \"123456789\",\r\n      \"issuingAuthority\": \"SSP\",\r\n      \"issuingState\": \"SP\",\r\n      \"issueDate\": \"2020-01-15\"\r\n    },\r\n    \"spouse\": {\r\n      \"documentNumber\": \"71428793860\",\r\n      \"fullName\": \"Maria Fernanda da Silva\",\r\n      \"birthDate\": \"1992-05-20\",\r\n      \"propertyRegime\": \"PARTIAL_COMMUNITY\"\r\n    }\r\n  },\r\n  \"operation\": {\r\n    \"totalAmount\": 50000,\r\n    \"netAmount\": 48000,\r\n    \"interestRate\": 0.02,\r\n    \"interestRateAnnual\": 0.268,\r\n    \"installmentCount\": 12,\r\n    \"installmentAmount\": 4728,\r\n    \"releaseDate\": \"2026-04-01\",\r\n    \"firstDueDate\": \"2026-05-01\",\r\n    \"documentGenerationType\": \"BANK_SLIP\",\r\n    \"bacenModalityCode\": \"PERSONAL_CREDIT\",\r\n    \"interestType\": \"COMPOUND\",\r\n    \"interestCalculation\": \"PRICE\",\r\n    \"paymentPeriodicity\": \"MONTHLY\",\r\n    \"calculationBasis\": \"ACTUAL_360\",\r\n    \"cetMonthly\": 0.021,\r\n    \"cetAnnual\": 0.284,\r\n    \"fineRate\": 0.02,\r\n    \"penaltyInterestRate\": 0.01,\r\n    \"iofBaseRate\": 0.0038,\r\n    \"iofAdditionalRate\": 0.000082,\r\n    \"dailyIofRate\": 0.000082,\r\n    \"iofAmount\": 1800,\r\n    \"tccAmount\": 200,\r\n    \"issuanceFeeAmount\": 0\r\n  },\r\n  \"guarantors\": [\r\n    {\r\n      \"fullName\": \"Carlos Eduardo Oliveira\",\r\n      \"documentNumber\": \"11144477735\",\r\n      \"kinshipDegree\": \"FRIEND\",\r\n      \"identificationDocument\": {\r\n        \"documentType\": \"RG\",\r\n        \"documentNumber\": \"987654321\",\r\n        \"issuingAuthority\": \"SSP\",\r\n        \"issuingState\": \"SP\",\r\n        \"issueDate\": \"2020-01-15\"\r\n      },\r\n      \"birthDate\": \"1985-08-10\",\r\n      \"placeOfBirth\": \"Rio de Janeiro\",\r\n      \"motherName\": \"Lucia Fernandes Oliveira\",\r\n      \"nationality\": \"BRAZILIAN\",\r\n      \"gender\": \"MALE\",\r\n      \"education\": \"HIGHER_COMPLETE\",\r\n      \"numberOfDependents\": 0,\r\n      \"monthlyIncome\": 12000,\r\n      \"address\": {\r\n        \"street\": \"Av. Paulista\",\r\n        \"number\": \"1374\",\r\n        \"complement\": \"Conj. 81\",\r\n        \"district\": \"Bela Vista\",\r\n        \"city\": \"São Paulo\",\r\n        \"state\": \"SP\",\r\n        \"zipCode\": \"01310100\"\r\n      },\r\n      \"phone\": {\r\n        \"countryCode\": \"55\",\r\n        \"number\": \"11999887766\"\r\n      },\r\n      \"email\": \"carlos.oliveira@email.com.br\",\r\n      \"maritalStatus\": \"MARRIED\",\r\n      \"spouse\": {\r\n        \"documentNumber\": \"71428793860\",\r\n        \"fullName\": \"Maria Fernanda da Silva\",\r\n        \"birthDate\": \"1992-05-20\",\r\n        \"propertyRegime\": \"PARTIAL_COMMUNITY\"\r\n      }\r\n    }\r\n  ]\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl_mTLS}}/ccb",
+              "host": [
+                "{{baseUrl_mTLS}}"
+              ],
+              "path": [
+                "ccb"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Detalhes da CCB Emitida",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl_mTLS}}/ccb/:id",
+              "host": [
+                "{{baseUrl_mTLS}}"
+              ],
+              "path": [
+                "ccb",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{ccbId}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Atualizar CCB",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"borrower\": {\r\n    \"personType\": \"INDIVIDUAL\",\r\n    \"documentNumber\": \"52998224725\",\r\n    \"fullName\": \"João Carlos da Silva\",\r\n    \"email\": \"joao.silva@email.com.br\",\r\n    \"phone\": {\r\n      \"countryCode\": \"55\",\r\n      \"number\": \"11987654321\"\r\n    },\r\n    \"birthDate\": \"1990-03-15\",\r\n    \"placeOfBirth\": \"São Paulo\",\r\n    \"motherName\": \"Ana Maria da Silva\",\r\n    \"nationality\": \"BRAZILIAN\",\r\n    \"gender\": \"MALE\",\r\n    \"maritalStatus\": \"MARRIED\",\r\n    \"education\": \"HIGHER_COMPLETE\",\r\n    \"numberOfDependents\": 1,\r\n    \"monthlyIncome\": 8000,\r\n    \"address\": {\r\n      \"street\": \"Av. Paulista\",\r\n      \"number\": \"1374\",\r\n      \"complement\": \"Conj. 81\",\r\n      \"district\": \"Bela Vista\",\r\n      \"city\": \"São Paulo\",\r\n      \"state\": \"SP\",\r\n      \"zipCode\": \"01310100\"\r\n    },\r\n    \"bankAccount\": {\r\n      \"bankCode\": \"001\",\r\n      \"branch\": \"0001\",\r\n      \"branchDigit\": \"1\",\r\n      \"account\": \"12345678\",\r\n      \"accountDigit\": \"1\",\r\n      \"accountType\": \"CHECKING\"\r\n    },\r\n    \"identificationDocument\": {\r\n      \"documentType\": \"RG\",\r\n      \"documentNumber\": \"123456789\",\r\n      \"issuingAuthority\": \"SSP\",\r\n      \"issuingState\": \"SP\",\r\n      \"issueDate\": \"2020-01-15\"\r\n    },\r\n    \"spouse\": {\r\n      \"documentNumber\": \"71428793860\",\r\n      \"fullName\": \"Maria Fernanda da Silva\",\r\n      \"birthDate\": \"1992-05-20\",\r\n      \"propertyRegime\": \"PARTIAL_COMMUNITY\"\r\n    }\r\n  },\r\n  \"operation\": {\r\n    \"totalAmount\": 50000,\r\n    \"netAmount\": 48000,\r\n    \"interestRate\": 0.02,\r\n    \"interestRateAnnual\": 0.268,\r\n    \"installmentCount\": 12,\r\n    \"installmentAmount\": 4728,\r\n    \"releaseDate\": \"2026-04-01\",\r\n    \"firstDueDate\": \"2026-05-01\",\r\n    \"documentGenerationType\": \"BANK_SLIP\",\r\n    \"bacenModalityCode\": \"PERSONAL_CREDIT\",\r\n    \"interestType\": \"COMPOUND\",\r\n    \"interestCalculation\": \"PRICE\",\r\n    \"paymentPeriodicity\": \"MONTHLY\",\r\n    \"calculationBasis\": \"ACTUAL_360\",\r\n    \"cetMonthly\": 0.021,\r\n    \"cetAnnual\": 0.284,\r\n    \"fineRate\": 0.02,\r\n    \"penaltyInterestRate\": 0.01,\r\n    \"iofBaseRate\": 0.0038,\r\n    \"iofAdditionalRate\": 0.000082,\r\n    \"dailyIofRate\": 0.000082,\r\n    \"iofAmount\": 1800,\r\n    \"tccAmount\": 200,\r\n    \"issuanceFeeAmount\": 0\r\n  },\r\n  \"guarantors\": [\r\n    {\r\n      \"fullName\": \"Carlos Eduardo Oliveira\",\r\n      \"documentNumber\": \"11144477735\",\r\n      \"kinshipDegree\": \"FRIEND\",\r\n      \"identificationDocument\": {\r\n        \"documentType\": \"RG\",\r\n        \"documentNumber\": \"987654321\",\r\n        \"issuingAuthority\": \"SSP\",\r\n        \"issuingState\": \"SP\",\r\n        \"issueDate\": \"2020-01-15\"\r\n      },\r\n      \"birthDate\": \"1985-08-10\",\r\n      \"placeOfBirth\": \"Rio de Janeiro\",\r\n      \"motherName\": \"Lucia Fernandes Oliveira\",\r\n      \"nationality\": \"BRAZILIAN\",\r\n      \"gender\": \"MALE\",\r\n      \"education\": \"HIGHER_COMPLETE\",\r\n      \"numberOfDependents\": 0,\r\n      \"monthlyIncome\": 12000,\r\n      \"address\": {\r\n        \"street\": \"Av. Paulista\",\r\n        \"number\": \"1374\",\r\n        \"complement\": \"Conj. 81\",\r\n        \"district\": \"Bela Vista\",\r\n        \"city\": \"São Paulo\",\r\n        \"state\": \"SP\",\r\n        \"zipCode\": \"01310100\"\r\n      },\r\n      \"phone\": {\r\n        \"countryCode\": \"55\",\r\n        \"number\": \"11999887766\"\r\n      },\r\n      \"email\": \"carlos.oliveira@email.com.br\",\r\n      \"maritalStatus\": \"MARRIED\",\r\n      \"spouse\": {\r\n        \"documentNumber\": \"71428793860\",\r\n        \"fullName\": \"Maria Fernanda da Silva\",\r\n        \"birthDate\": \"1992-05-20\",\r\n        \"propertyRegime\": \"PARTIAL_COMMUNITY\"\r\n      }\r\n    }\r\n  ]\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl_mTLS}}/ccb/:id",
+              "host": [
+                "{{baseUrl_mTLS}}"
+              ],
+              "path": [
+                "ccb",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{ccbId}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Cancelar CCB",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl_mTLS}}/ccb/:id/cancel",
+              "host": [
+                "{{baseUrl_mTLS}}"
+              ],
+              "path": [
+                "ccb",
+                ":id",
+                "cancel"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{ccbId}}",
+                  "description": "Id da CCB a ser cancelada"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Confirmar pagamento da CCB",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"paid\": true\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl_mTLS}}/ccb/:id/confirm-payment",
+              "host": [
+                "{{baseUrl_mTLS}}"
+              ],
+              "path": [
+                "ccb",
+                ":id",
+                "confirm-payment"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{ccbId}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{access_token}}",
+            "type": "string"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {},
+            "exec": [
+              ""
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {},
+            "exec": [
+              ""
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "packages": {},
+        "requests": {},
+        "exec": [
+          ""
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "packages": {},
+        "requests": {},
+        "exec": [
+          ""
+        ]
+      }
+    }
+  ]
+}

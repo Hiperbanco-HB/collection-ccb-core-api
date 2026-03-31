@@ -1,0 +1,22 @@
+{
+  "name": "certificate-formatter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Utilitario para converter campos PEM serializados em arquivos de certificado.",
+  "bin": {
+    "certificate-formatter": "./dist/certificate-formatter.js"
+  },
+  "scripts": {
+    "build": "tsc --project tsconfig.json",
+    "format-cert": "node dist/certificate-formatter.js",
+    "start": "node dist/certificate-formatter.js",
+    "test": "tsc --project tsconfig.json && node --test dist/certificate-formatter.test.js"
+  },
+  "devDependencies": {
+    "@types/node": "^24.5.2",
+    "typescript": "^5.9.2"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
